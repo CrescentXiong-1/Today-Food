@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎯 大学生食物转盘 Pro - 决策统计版</title>
+    <style>
+        :root {
+            --bg: #0f0f1a;
+            --card-bg: rgba(22, 22, 40, 0.85);
+            --text: #e8e8f0;
+            --text-secondary: #b0b0c0;
+            --accent-meal: #ff6b5e;
+            --accent-drink: #4ecdc4;
+            --accent-fruit: #ffb347;
+            --gold: #d4a853;
+            --gold-light: #f0d078;
+            --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.5);
+            --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.4);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+            background: var(--bg);
+            background-image:
+                radial-gradient(ellipse at 50% 30%, rgba(120, 80, 200, 0.12) 0%, transparent 70%),
+                radial-gradient(ellipse at 20% 70%, rgba(255, 107, 94, 0.08) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 60%, rgba(78, 205, 196, 0.08) 0%, transparent 60%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            padding: 20px;
+        }
+        .main-container {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px;
+            width: 100%;
+            max-width: 600px;
+        }
+        .title-area { text-align: center; }
+        .title {
+            font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            background: linear-gradient(135deg, #f0d078 0%, #d4a853 30%, #f0d078 60%, #c9973a 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 2px 6px rgba(212, 168, 83, 0.4));
+            margin-bottom: 4px;
+        }
+        .subtitle { font-size: 0.85rem; color: var(--text-secondary); opacity: 0.8; }
+        .tabs-container {
+            display: flex;
+            gap: 8px;
+            background: rgba(30, 30, 55, 0.7);
+            backdrop-filter: blur(20px);
+            border-radius: 40px;
+            padding: 5px 6px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: var(--shadow-md);
+        }
+        .tab-btn {
+            padding: 10px 22px;
+            border-radius: 35px;
+            border: none;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            transition: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1.2);
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: inherit;
+            outline: none;
+        }
+        .tab-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+        .tab-btn.active { color: #fff; background: rgba(255, 255, 255, 0.13); font-weight: 700; }
+        .tab-btn.active.meal-tab { background: rgba(255, 107, 94, 0.3); box-shadow: 0 4px 20px rgba(255, 107, 94, 0.25); }
+        .tab-btn.active.drink-tab { background: rgba(78, 205, 196, 0.28); box-shadow: 0 4px 20px rgba(78, 205, 196, 0.25); }
+        .tab-btn.active.fruit-tab { background: rgba(255, 179, 71, 0.3); box-shadow: 0 4px 20px rgba(255, 179, 71, 0.25); }
+        .tab-emoji { margin-right: 4px; font-size: 1.1em; }
+        .wheel-wrapper {
+            position: relative;
+            width: min(460px, 88vw);
+            height: min(460px, 88vw);
+            flex-shrink: 0;
+        }
+        .wheel-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 105%;
+            height: 105%;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 0;
+            box-shadow: 0 0 60px rgba(212, 168, 83, 0.3), 0 0 120px rgba(180, 130, 60, 0.15);
+        }
+        .wheel-wrapper.spinning .wheel-glow {
+            box-shadow: 0 0 80px rgba(255, 200, 100, 0.5), 0 0 160px rgba(200, 140, 60, 0.3);
+        }
+        canvas#wheelCanvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            filter: drop-shadow(0 8px 30px rgba(0,0,0,0.5));
+            transition: filter 0.5s;
+        }
+        .pointer {
+            position: absolute;
+            top: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            width: 0;
+            height: 0;
+            border-left: 18px solid transparent;
+            border-right: 18px solid transparent;
+            border-top: 32px solid #f0d078;
+            filter: drop-shadow(0 3px 8px rgba(0,0,0,0.5));
+            transition: border-top-color 0.3s;
+        }
+        .pointer::after {
+            content: '';
+            position: absolute;
+            top: -36px;
+            left: -6px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 0 12px rgba(240,208,120,0.9);
+        }
+        .center-btn {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.5);
+            background: radial-gradient(circle at 40% 35%, #fff 0%, #e8d5a3 30%, #c9973a 70%, #8b6914 100%);
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 800;
+            color: #4a3000;
+            letter-spacing: 0.05em;
+            box-shadow: 0 6px 25px rgba(0,0,0,0.5), 0 0 40px rgba(212,168,83,0.4);
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1.2);
+        }
+        .center-btn:hover { transform: translate(-50%, -50%) scale(1.07); }
+        .center-btn:disabled { cursor: not-allowed; opacity: 0.7; }
+
+        /* 已吃清单 */
+        .eaten-panel {
+            width: 100%;
+            background: rgba(22, 22, 40, 0.8);
+            backdrop-filter: blur(16px);
+            border-radius: 20px;
+            padding: 16px 20px;
+            border: 1px solid rgba(255,255,255,0.12);
+            box-shadow: var(--shadow-md);
+        }
+        .eaten-title { color: #fff; font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .eaten-list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 24px; }
+        .eaten-chip {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            background: rgba(255,255,255,0.08);
+            color: #ddd;
+            border: 1px solid rgba(255,255,255,0.2);
+            animation: slideIn 0.3s ease;
+        }
+        .eaten-chip.meal { border-color: #ff6b5e; background: rgba(255,107,94,0.15); }
+        .eaten-chip.drink { border-color: #4ecdc4; background: rgba(78,205,196,0.15); }
+        .eaten-chip.fruit { border-color: #ffb347; background: rgba(255,179,71,0.15); }
+        .clear-btn {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #ccc;
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .clear-btn:hover { background: rgba(255,255,255,0.2); }
+
+        /* 弹窗增强 */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 100;
+            background: rgba(0,0,0,0.65);
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-card {
+            background: linear-gradient(160deg, rgba(35,35,60,0.95), rgba(25,25,48,0.98));
+            border-radius: 28px;
+            padding: 32px 28px 24px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            border: 1px solid rgba(255,255,255,0.2);
+            box-shadow: 0 30px 70px rgba(0,0,0,0.6);
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.7) translateY(30px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-emoji { font-size: 4rem; margin-bottom: 8px; }
+        .modal-result-name { font-size: 2rem; font-weight: 800; color: #fff; }
+        .modal-category-label { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 18px; }
+        .modal-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+        .modal-btn {
+            padding: 11px 22px;
+            border-radius: 30px;
+            border: 1px solid rgba(255,255,255,0.25);
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            font-family: inherit;
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+        }
+        .modal-btn:hover { background: rgba(255,255,255,0.18); }
+        .modal-btn.primary { background: #d4a853; border-color: transparent; color: #3a2000; font-weight: 700; }
+        .modal-btn.danger { background: rgba(255,80,80,0.2); border-color: #ff5e57; color: #ff9f9f; }
+        .group-indicator {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <div class="title-area">
+            <h1 class="title">🎯 今天吃啥？Pro</h1>
+            <p class="subtitle">150种选50 · 决策统计 · 智能Ban</p>
+        </div>
+
+        <div class="tabs-container" id="tabsContainer">
+            <button class="tab-btn active meal-tab" data-category="meals"><span class="tab-emoji">🍜</span>正餐</button>
+            <button class="tab-btn drink-tab" data-category="drinks"><span class="tab-emoji">🥤</span>饮料</button>
+            <button class="tab-btn fruit-tab" data-category="fruits"><span class="tab-emoji">🍎</span>水果</button>
+        </div>
+
+        <div class="group-indicator" id="groupIndicator">当前组：1/3 · 已转0次</div>
+
+        <div class="wheel-wrapper" id="wheelWrapper">
+            <div class="wheel-glow"></div>
+            <canvas id="wheelCanvas"></canvas>
+            <div class="pointer" id="pointer"></div>
+            <button class="center-btn" id="centerBtn">开 始</button>
+        </div>
+
+        <!-- 已吃清单 -->
+        <div class="eaten-panel">
+            <div class="eaten-title">
+                <span>📋 今日已吃</span>
+                <button class="clear-btn" id="clearEatenBtn">清空记录</button>
+            </div>
+            <div class="eaten-list" id="eatenList">
+                <span style="color:#888;font-size:0.8rem;">还什么都没吃呢~</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 结果弹窗 -->
+    <div class="modal-overlay" id="modalOverlay" style="display:none;">
+        <div class="modal-card">
+            <div class="modal-emoji" id="modalEmoji"></div>
+            <div class="modal-result-name" id="modalResultName"></div>
+            <div class="modal-category-label" id="modalCategoryLabel"></div>
+            <div class="modal-actions">
+                <button class="modal-btn primary" id="modalEatBtn">✅ 吃了</button>
+                <button class="modal-btn" id="modalRerollBtn">🔄 再转一次</button>
+                <button class="modal-btn danger" id="modalBanBtn">🚫 Ban掉</button>
+                <button class="modal-btn" id="modalCloseBtn">✕ 关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (() => {
+        // ============ 食物库（各150种）============
+        const meals150 = [
+            '盖浇饭','蛋炒饭','牛肉面','炸酱面','麻辣烫','酸辣粉','黄焖鸡','宫保鸡丁',
+            '鱼香肉丝','红烧肉','糖醋排骨','麻婆豆腐','水煮鱼','回锅肉','木须肉','地三鲜',
+            '西红柿炒蛋','青椒肉丝','干煸四季豆','酸菜鱼','毛血旺','辣子鸡','葱爆羊肉',
+            '京酱肉丝','锅包肉','溜肉段','蒜蓉西兰花','蚝油生菜','干锅花菜','红烧茄子',
+            '醋溜白菜','土豆炖牛肉','大盘鸡','孜然羊肉','烤鱼','石锅拌饭','寿司','拉面',
+            '刀削面','担担面','热干面','炸鸡腿','汉堡','三明治','披萨','烤肉饭',
+            '卤肉饭','鸡排饭','牛腩饭','叉烧饭','煲仔饭','炒河粉','炒米粉','米线',
+            '螺蛳粉','桂林米粉','肠粉','煎饼果子','肉夹馍','鸡蛋灌饼','手抓饼','烤冷面',
+            '关东煮','章鱼小丸子','烤串','火锅','麻辣香锅','干锅','铁板烧','蒸饺',
+            '煎饺','小笼包','生煎包','馄饨','抄手','酸汤水饺','葱油拌面','阳春面',
+            '炸鸡排','烤鸡翅','红烧牛腩','咖喱饭','牛肉拉面','兰州炒饭','羊肉泡馍','臊子面',
+            '油泼面','Biángbiáng面','炒面','焖面','冷面','拌面','乌冬面','意面',
+            '牛排','鸡扒','猪扒饭','照烧鸡腿','鳗鱼饭','亲子丼','牛丼','天妇罗',
+            '章鱼烧','大阪烧','可乐饼','炸猪排','蛋包饭','焗饭','煲仔饭','荷叶饭',
+            '竹筒饭','烧腊饭','叉烧包','奶黄包','豆沙包','莲蓉包','烧卖','虾饺',
+            '凤爪','排骨','金钱肚','牛仔骨','萝卜糕','芋头糕','春卷','炸鲜奶',
+            '双皮奶','姜撞奶','杨枝甘露','龟苓膏','西米露','芝麻糊','红豆沙','绿豆沙',
+            '臭豆腐','烤面筋','炸串','狼牙土豆','铁板豆腐','煎饼','烤红薯','玉米',
+            '茶叶蛋','卤蛋','咸鸭蛋','皮蛋豆腐','凉皮','凉面','凉粉','蕨根粉'
+        ];
+        const drinks150 = [
+            '可口可乐','百事可乐','雪碧','芬达','美年达','七喜','冰红茶','绿茶',
+            '茉莉花茶','乌龙茶','铁观音','普洱','菊花茶','柠檬茶','蜂蜜柚子茶','珍珠奶茶',
+            '椰果奶茶','红豆奶茶','布丁奶茶','芋圆奶茶','奶盖茶','水果茶','百香果茶','柠檬水',
+            '金桔柠檬','酸梅汤','绿豆汤','红豆汤','豆浆','豆奶','纯牛奶','酸奶',
+            '乳酸菌','养乐多','咖啡','拿铁','卡布奇诺','摩卡','美式咖啡','浓缩咖啡',
+            '抹茶拿铁','热巧克力','可可','麦片奶','椰汁','椰奶','杏仁露','核桃露',
+            '花生露','橙汁','苹果汁','葡萄汁','西瓜汁','芒果汁','菠萝汁','草莓汁',
+            '蓝莓汁','猕猴桃汁','椰子水','气泡水','苏打水','矿泉水','纯净水','运动饮料',
+            '能量饮料','脉动','尖叫','宝矿力','红牛','魔爪','王老吉','加多宝',
+            '和其正','冰糖雪梨','酸角汁','枇杷露','秋梨膏','银耳羹','冷萃咖啡','生椰拿铁',
+            '燕麦拿铁','杏仁拿铁','抹茶奶茶','芝士奶盖','黑糖珍奶','鹿角巷','喜茶','奈雪',
+            '星巴克','瑞幸','蜜雪冰城','CoCo','一点点','茶百道','书亦','沪上阿姨',
+            '贡茶','黑龙茶','茉莉奶绿','四季春','金萱乌龙','桂花酿','洛神花茶','玫瑰茶',
+            '薰衣草茶','洋甘菊茶','薄荷茶','大麦茶','荞麦茶','玉米须茶','冬瓜茶','甘蔗汁',
+            '马蹄水','雪梨水','茅根水','夏桑菊','板蓝根','凉粉','冰粉','烧仙草',
+            '杨枝甘露','多肉葡萄','满杯红柚','芝芝莓莓','黑提','车厘子','百香果双响炮',
+            '柠檬霸','金桔柠檬','茉莉蜜茶','水溶C100','维他柠檬茶','友臣','康师傅','统一'
+        ];
+        const fruits150 = [
+            '苹果','香蕉','橙子','橘子','柚子','柠檬','草莓','蓝莓',
+            '树莓','黑莓','葡萄','提子','西瓜','哈密瓜','甜瓜','木瓜',
+            '芒果','菠萝','凤梨','猕猴桃','火龙果','百香果','榴莲','山竹',
+            '荔枝','龙眼','枇杷','杨梅','樱桃','车厘子','桃子','水蜜桃',
+            '油桃','李子','杏子','柿子','石榴','无花果','桑葚','枣子',
+            '冬枣','青枣','牛油果','椰子','甘蔗','荸荠','菱角','山楂',
+            '海棠果','人参果','芭乐','番石榴','释迦','莲雾','蛇皮果','红毛丹',
+            '山竹','菠萝蜜','榴莲蜜','黄皮','余甘子','刺梨','沙棘','醋栗',
+            '灯笼果','雪莲果','地瓜','甜杆','金桔','橄榄','青梅','黄桃',
+            '蟠桃','寿桃','杨桃','鸡蛋果','神秘果','红醋栗','黑加仑','奇异莓',
+            '菇娘果','红啤梨','啤梨','南果梨','库尔勒梨','雪花梨','鸭梨','砀山梨',
+            '香梨','苹果梨','鳄梨','人心果','金星果','巧克力果','牛奶果','鸡蛋果',
+            '仙人掌果','火参果','木苹果','诺丽果','卡曼橘','葡萄柚','玳玳','甜橙',
+            '血橙','脐橙','沃柑','耙耙柑','丑桔','蜜桔','砂糖橘','马水桔',
+            '金煌芒','贵妃芒','台农芒','象牙芒','鹰嘴芒','凯特芒','桂七芒','田阳香芒',
+            '白糖罂','妃子笑','桂味','糯米糍','玉荷包','黑叶','白蜡','挂绿'
+        ];
+
+        const colorSets = {
+            meals: ['#FF6B6B','#EE5A24','#F79F1F','#FFC312','#FF8C42','#E84118','#FF5E57','#FF9F43','#FEA47F','#FFB142'],
+            drinks: ['#4ECDC4','#00B894','#0984E3','#6C5CE7','#48DBFB','#1B9CFC','#55E6C1','#58B19F','#3B3B98','#2D98DA'],
+            fruits: ['#FF9FF3','#F368E0','#FF6B6B','#FFA502','#7BED9F','#70A1FF','#FF6348','#2ED573','#FF4757','#FFC048']
+        };
+
+        // ============ 状态管理 ============
+        const categories = ['meals', 'drinks', 'fruits'];
+        const foodData = { meals: meals150, drinks: drinks150, fruits: fruits150 };
+        const categoryNames = { meals: '正餐', drinks: '饮料', fruits: '水果' };
+        const categoryEmojis = { meals: '🍜', drinks: '🥤', fruits: '🍎' };
+        let currentCategory = 'meals';
+        let currentAngle = 0;
+        let isSpinning = false;
+        let currentWheelItems = []; // 当前转盘显示的50个食物
+
+        // 轮换状态 (localStorage)
+        let groupIndex = 0; // 0,1,2
+        let spinCountInGroup = 0; // 0-2
+        const GROUP_SIZE = 50;
+        const SPINS_PER_GROUP = 3;
+
+        // 临时Ban列表 (sessionStorage)
+        let banSet = new Set();
+
+        // 已吃历史 (localStorage)
+        let eatenHistory = [];
+
+        // ============ 初始化存储 ============
+        function loadState() {
+            try {
+                const savedGroup = localStorage.getItem('foodWheelGroupIndex');
+                const savedSpin = localStorage.getItem('foodWheelSpinCount');
+                if (savedGroup !== null) groupIndex = parseInt(savedGroup);
+                if (savedSpin !== null) spinCountInGroup = parseInt(savedSpin);
+                const savedEaten = localStorage.getItem('foodWheelEaten');
+                if (savedEaten) eatenHistory = JSON.parse(savedEaten);
+                const savedBan = sessionStorage.getItem('foodWheelBan');
+                if (savedBan) banSet = new Set(JSON.parse(savedBan));
+            } catch(e) {}
+        }
+        function saveGroupState() {
+            localStorage.setItem('foodWheelGroupIndex', groupIndex);
+            localStorage.setItem('foodWheelSpinCount', spinCountInGroup);
+        }
+        function saveEatenHistory() {
+            localStorage.setItem('foodWheelEaten', JSON.stringify(eatenHistory));
+        }
+        function saveBanSet() {
+            sessionStorage.setItem('foodWheelBan', JSON.stringify([...banSet]));
+        }
+        function updateGroupIndicator() {
+            document.getElementById('groupIndicator').textContent = 
+                `当前组：${groupIndex+1}/3 · 已转${spinCountInGroup}次`;
+        }
+
+        // ============ 生成当前转盘食物（50个）============
+        function generateWheelItems(category) {
+            const fullList = foodData[category];
+            const totalGroups = Math.ceil(fullList.length / GROUP_SIZE);
+            // 确保组索引有效
+            let gIdx = groupIndex % totalGroups;
+            const start = gIdx * GROUP_SIZE;
+            let group = fullList.slice(start, start + GROUP_SIZE);
+            // 排除ban掉的食物
+            let filtered = group.filter(f => !banSet.has(f));
+            // 如果不够50，用本类别其他组的食物补足（排除已ban）
+            if (filtered.length < GROUP_SIZE) {
+                const other = fullList.filter(f => !group.includes(f) && !banSet.has(f));
+                shuffleArray(other);
+                while (filtered.length < GROUP_SIZE && other.length > 0) {
+                    filtered.push(other.pop());
+                }
+            }
+            // 如果还不够（所有食物都被ban了），就忽略ban限制
+            if (filtered.length < 10 && fullList.length > 10) {
+                filtered = fullList.slice(0, GROUP_SIZE).filter(f => !banSet.has(f));
+            }
+            return filtered.slice(0, GROUP_SIZE);
+        }
+
+        function shuffleArray(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // ============ Canvas绘制 ============
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const LOGICAL_SIZE = 500;
+        let dpr = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = LOGICAL_SIZE * dpr;
+        canvas.height = LOGICAL_SIZE * dpr;
+        ctx.setTransform(1,0,0,1,0,0);
+        ctx.scale(dpr, dpr);
+        const CX = LOGICAL_SIZE/2, CY = LOGICAL_SIZE/2;
+        const OUTER_R = 230, INNER_R = 48, TEXT_INNER = 110, TEXT_OUTER = 180;
+
+        function drawWheel(items, rotationAngle) {
+            ctx.clearRect(0,0,LOGICAL_SIZE,LOGICAL_SIZE);
+            const total = items.length;
+            const anglePer = (2*Math.PI)/total;
+            // 绘制扇区
+            for(let i=0;i<total;i++){
+                const start = i*anglePer + rotationAngle;
+                const end = start + anglePer;
+                const color = colorSets[currentCategory][i % colorSets[currentCategory].length];
+                ctx.beginPath();
+                ctx.moveTo(CX,CY);
+                ctx.arc(CX,CY,OUTER_R,start,end);
+                ctx.closePath();
+                ctx.fillStyle = color;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+                ctx.lineWidth = 0.4;
+                ctx.stroke();
+            }
+            // 文字
+            for(let i=0;i<total;i++){
+                const mid = i*anglePer + anglePer/2 + rotationAngle;
+                const text = items[i];
+                const fontSize = total <= 55 ? 8 : 7;
+                ctx.save();
+                ctx.translate(CX,CY);
+                ctx.rotate(mid);
+                ctx.fillStyle = '#fff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = `bold ${fontSize}px "PingFang SC","Microsoft YaHei",sans-serif`;
+                ctx.shadowColor = 'rgba(0,0,0,0.6)';
+                ctx.shadowBlur = 2;
+                for(let j=0;j<text.length;j++){
+                    const r = TEXT_INNER + j * 9 + 4;
+                    if(r <= TEXT_OUTER) ctx.fillText(text[j], r, 0);
+                }
+                ctx.restore();
+            }
+            // 外圈装饰
+            ctx.beginPath();
+            ctx.arc(CX,CY,OUTER_R+2,0,2*Math.PI);
+            ctx.strokeStyle = 'rgba(240,208,120,0.5)';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+        }
+
+        // ============ 旋转与结果处理 ============
+        function spinWheel() {
+            if(isSpinning) return;
+            if(currentWheelItems.length === 0) return;
+            isSpinning = true;
+            document.getElementById('wheelWrapper').classList.add('spinning');
+            centerBtn.disabled = true;
+            centerBtn.textContent = '...';
+            const total = currentWheelItems.length;
+            const anglePer = (2*Math.PI)/total;
+            const extra = 5 + Math.random()*3;
+            const randomOff = Math.random()*2*Math.PI;
+            const totalRotation = extra*2*Math.PI + randomOff;
+            const startAngle = currentAngle;
+            const targetAngle = startAngle + totalRotation;
+            const duration = 4000 + Math.random()*600;
+            const startTime = performance.now();
+
+            function animate(now){
+                const elapsed = now - startTime;
+                const prog = Math.min(elapsed/duration, 1);
+                const eased = 1 - Math.pow(1-prog, 3.5);
+                currentAngle = startAngle + totalRotation * eased;
+                drawWheel(currentWheelItems, currentAngle);
+                if(prog < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    currentAngle = targetAngle;
+                    drawWheel(currentWheelItems, currentAngle);
+                    onSpinComplete(anglePer);
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+
+        function onSpinComplete(anglePer) {
+            isSpinning = false;
+            document.getElementById('wheelWrapper').classList.remove('spinning');
+            centerBtn.disabled = false;
+            centerBtn.textContent = '开 始';
+            const pointerAngle = ((-Math.PI/2 - currentAngle) % (2*Math.PI) + 2*Math.PI) % (2*Math.PI);
+            const index = Math.floor(pointerAngle / anglePer) % currentWheelItems.length;
+            const selectedItem = currentWheelItems[index];
+            // 更新轮次计数
+            spinCountInGroup++;
+            if(spinCountInGroup >= SPINS_PER_GROUP) {
+                spinCountInGroup = 0;
+                groupIndex = (groupIndex + 1) % Math.ceil(foodData[currentCategory].length / GROUP_SIZE);
+                currentWheelItems = generateWheelItems(currentCategory);
+                drawWheel(currentWheelItems, currentAngle);
+            }
+            saveGroupState();
+            updateGroupIndicator();
+            // 显示弹窗
+            showResultModal(selectedItem);
+        }
+
+        function showResultModal(item) {
+            document.getElementById('modalEmoji').textContent = categoryEmojis[currentCategory];
+            document.getElementById('modalResultName').textContent = item;
+            document.getElementById('modalCategoryLabel').textContent = `—— ${categoryNames[currentCategory]} ——`;
+            document.getElementById('modalOverlay').style.display = 'flex';
+            // 存储当前选中项供按钮使用
+            window._currentSelectedItem = item;
+        }
+
+        function hideModal() {
+            document.getElementById('modalOverlay').style.display = 'none';
+        }
+
+        // ============ 按钮事件 ============
+        document.getElementById('modalEatBtn').onclick = () => {
+            const item = window._currentSelectedItem;
+            if(item) {
+                eatenHistory.push({ category: currentCategory, name: item, time: Date.now() });
+                if(eatenHistory.length > 20) eatenHistory.shift(); // 最多保留20条
+                saveEatenHistory();
+                renderEatenList();
+            }
+            hideModal();
+        };
+        document.getElementById('modalRerollBtn').onclick = () => {
+            hideModal();
+            setTimeout(spinWheel, 300);
+        };
+        document.getElementById('modalBanBtn').onclick = () => {
+            const item = window._currentSelectedItem;
+            if(item) {
+                banSet.add(item);
+                saveBanSet();
+                // 重新生成转盘并重绘
+                currentWheelItems = generateWheelItems(currentCategory);
+                drawWheel(currentWheelItems, currentAngle);
+            }
+            hideModal();
+        };
+        document.getElementById('modalCloseBtn').onclick = hideModal;
+        document.getElementById('modalOverlay').onclick = (e) => {
+            if(e.target === document.getElementById('modalOverlay')) hideModal();
+        };
+
+        document.getElementById('clearEatenBtn').onclick = () => {
+            eatenHistory = [];
+            saveEatenHistory();
+            renderEatenList();
+        };
+
+        const centerBtn = document.getElementById('centerBtn');
+        centerBtn.onclick = spinWheel;
+        document.addEventListener('keydown', (e) => {
+            if(e.code === 'Space' && !isSpinning && document.getElementById('modalOverlay').style.display === 'none') {
+                e.preventDefault();
+                spinWheel();
+            }
+            if(e.code === 'Escape') hideModal();
+        });
+
+        // 选项卡切换
+        document.getElementById('tabsContainer').onclick = (e) => {
+            if(isSpinning) return;
+            const btn = e.target.closest('.tab-btn');
+            if(!btn) return;
+            const cat = btn.dataset.category;
+            if(cat && cat !== currentCategory) {
+                currentCategory = cat;
+                // 重置轮转状态到该类别
+                groupIndex = 0; spinCountInGroup = 0;
+                saveGroupState();
+                currentWheelItems = generateWheelItems(currentCategory);
+                drawWheel(currentWheelItems, currentAngle);
+                updateGroupIndicator();
+                // 选项卡样式
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active','meal-tab','drink-tab','fruit-tab'));
+                btn.classList.add('active');
+                btn.classList.add(cat==='meals'?'meal-tab':cat==='drinks'?'drink-tab':'fruit-tab');
+                document.getElementById('pointer').style.borderTopColor = 
+                    cat==='meals'?'#ff6b5e':cat==='drinks'?'#4ecdc4':'#ffb347';
+            }
+        };
+
+        function renderEatenList() {
+            const el = document.getElementById('eatenList');
+            if(eatenHistory.length === 0) {
+                el.innerHTML = '<span style="color:#888;font-size:0.8rem;">还什么都没吃呢~</span>';
+                return;
+            }
+            el.innerHTML = eatenHistory.map(h => 
+                `<span class="eaten-chip ${h.category}">${categoryEmojis[h.category]} ${h.name}</span>`
+            ).join('');
+        }
+
+        // ============ 启动 ============
+        loadState();
+        currentWheelItems = generateWheelItems(currentCategory);
+        drawWheel(currentWheelItems, currentAngle);
+        renderEatenList();
+        updateGroupIndicator();
+        document.getElementById('pointer').style.borderTopColor = '#ff6b5e';
+    })();
+    </script>
+</body>
+</html>
